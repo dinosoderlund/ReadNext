@@ -1,0 +1,44 @@
+# Runs automatic checks on every push and pull request.
+# No Snowflake connection is needed: we only check that the code is valid.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    # dbt needs these variables to read profiles.yml.
+    # They are dummy values: dbt parse never connects to Snowflake.
+    env:
+      SNOWFLAKE_ACCOUNT: dummy
+      SNOWFLAKE_USER: dummy
+      SNOWFLAKE_PRIVATE_KEY_PATH: dummy
+      SNOWFLAKE_ROLE: dummy
+      SNOWFLAKE_WAREHOUSE: dummy
+      SNOWFLAKE_DATABASE: READNEXT
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install packages
+        run: |
+          pip install -r requirements.txt
+          pip install ruff
+
+      - name: Check Python code
+        run: ruff check ingestion app
+
+      - name: Check dbt project
+        run: dbt parse --project-dir dbt --profiles-dir dbt
